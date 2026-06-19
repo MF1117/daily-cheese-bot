@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Daily Cheese — Select a Server</title>
+  <link rel="stylesheet" href="/style.css">
+
+</head>
+
+<body>
+
+  <div class="topbar">
+
+    <div class="logo">
+      🧀 Daily Cheese
+    </div>
+
+    <div class="user">
+
+      <img
+        src="https://cdn.discordapp.com/avatars/<%= user.id %>/<%= user.avatar %>.png"
+      >
+
+      <span><%= user.username %></span>
+
+    </div>
+
+  </div>
+
+  <div class="container">
+
+    <h1 class="page-title">Select a Server</h1>
+    <p class="page-subtitle">Choose a server to configure your cheese drops.</p>
+
+    <div class="servers-grid">
+
+      <% guilds.forEach(g => { %>
+
+        <a href="/dashboard/<%= g.id %>" class="server-card">
+
+          <% if (g.icon) { %>
+            <img
+              class="server-icon"
+              src="https://cdn.discordapp.com/icons/<%= g.id %>/<%= g.icon %>.png"
+              alt="<%= g.name %>"
+            >
+          <% } else { %>
+            <div class="server-icon-placeholder">
+              <%= g.name.charAt(0).toUpperCase() %>
+            </div>
+          <% } %>
+
+          <div class="server-info">
+            <div class="server-card-name"><%= g.name %></div>
+            <div class="server-card-sub">Click to manage</div>
+          </div>
+
+          <div class="server-arrow">→</div>
+
+        </a>
+
+      <% }) %>
+
+    </div>
+
+  </div>
+
+</body>
+
+</html>

@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Daily Cheese Dashboard</title>
+  <style>
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0a0a0a;
+      color: #e8e8e8;
+      min-height: 100vh;
+    }
+
+    /* ── Topbar ── */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2rem;
+      height: 58px;
+      background: #111;
+      border-bottom: 1px solid #222;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; color: #fff; }
+    .topbar-right { display: flex; align-items: center; gap: 14px; }
+
+    .unsaved-badge {
+      display: none;
+      font-size: 12px;
+      font-weight: 600;
+      color: #f5c518;
+      background: #2a2400;
+      border: 1px solid #4a3e00;
+      border-radius: 6px;
+      padding: 3px 10px;
+    }
+    .unsaved-badge.visible { display: inline-block; }
+
+    .user { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #aaa; }
+    .user img { width: 32px; height: 32px; border-radius: 50%; border: 1px solid #333; }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1a3a1a;
+      border: 1px solid #2a5a2a;
+      color: #4ade80;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 12px 24px;
+      border-radius: 10px;
+      z-index: 999;
+      opacity: 0;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .toast.error {
+      background: #3a1a1a;
+      border-color: #5a2a2a;
+      color: #f87171;
+    }
+
+    /* ── Layout ── */
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem 2rem 4rem;
+    }
+
+    .page-header {
+      margin-bottom: 2rem;
+    }
+
+    .back-btn {
+      display: inline-block;
+      font-size: 13px; color: #666;
+      text-decoration: none;
+      margin-bottom: 1rem;
+      transition: color 0.15s;
+    }
+    .back-btn:hover { color: #ccc; }
+
+    .page-header h1 { font-size: 26px; font-weight: 700; color: #fff; letter-spacing: -0.5px; }
+    .page-header p  { font-size: 14px; color: #555; margin-top: 4px; }
+
+    /* ── Two column grid ── */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+    }
+
+    .grid .full { grid-column: span 2; }
+
+    /* ── Cards ── */
+    .card {
+      background: #141414;
+      border: 1px solid #222;
+      border-radius: 14px;
+      padding: 1.5rem;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #555;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ── Server box ── */
+    .server-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .server-icon {
+      width: 44px; height: 44px;
+      background: #222;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+    .server-icon-img {
+      width: 44px; height: 44px;
+      border-radius: 10px;
+      object-fit: cover;
+      flex-shrink: 0;
+      border: 1px solid #222;
+      background: #222;
+    }
+    .server-name { font-size: 18px; font-weight: 700; color: #fff; }
+    .server-id   { font-size: 12px; color: #555; margin-top: 2px; font-family: monospace; }
+
+    /* ── Form elements ── */
+    .field { margin-bottom: 1.1rem; }
+    .field:last-child { margin-bottom: 0; }
+
+    .field-label {
+      display: block;
+      font-size: 11px; font-weight: 600; color: #666;
+      text-transform: uppercase; letter-spacing: 0.7px;
+      margin-bottom: 6px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 8px;
+      color: #e8e8e8;
+      font-size: 14px;
+      padding: 9px 12px;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.15s;
+      appearance: none;
+      font-family: inherit;
+    }
+    input[type="text"]:focus,
+    input[type="number"]:focus,
+    select:focus { border-color: #f5c518; }
+    input[type="text"]::placeholder { color: #444; }
+
+    /* ── Channel row ── */
+    .channel-row { display: flex; gap: 8px; }
+    .channel-row input { flex: 1; }
+
+    .copy-btn {
+      padding: 9px 14px;
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 8px;
+      color: #888;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s;
+      font-family: inherit;
+    }
+    .copy-btn:hover { background: #222; color: #fff; }
+    .copy-btn.copied { color: #4ade80; border-color: #2a4a2a; }
+
+    /* ── Custom time picker ── */
+    .time-picker {
+      display: flex;
+      align-items: center;
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 8px;
+      overflow: hidden;
+      transition: border-color 0.15s;
+    }
+    .time-picker:focus-within { border-color: #f5c518; }
+
+    .time-picker-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 6px 0;
+      position: relative;
+      user-select: none;
+    }
+
+    .time-picker-col + .time-picker-col {
+      border-left: 1px solid #2a2a2a;
+    }
+
+    .time-picker-arrow {
+      width: 100%;
+      background: none;
+      border: none;
+      color: #444;
+      font-size: 12px;
+      cursor: pointer;
+      padding: 2px 0;
+      line-height: 1;
+      transition: color 0.15s;
+      font-family: inherit;
+    }
+    .time-picker-arrow:hover { color: #f5c518; }
+
+    .time-picker-val {
+      font-size: 22px;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -0.5px;
+      line-height: 1.2;
+      padding: 4px 0;
+      min-width: 44px;
+      text-align: center;
+    }
+
+    .time-picker-ampm .time-picker-val {
+      font-size: 14px;
+      font-weight: 600;
+      color: #f5c518;
+      min-width: 36px;
+    }
+
+    .time-picker-label {
+      font-size: 10px;
+      color: #444;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .time-sep {
+      font-size: 22px;
+      font-weight: 700;
+      color: #333;
+      padding: 0 2px;
+      line-height: 1;
+      align-self: center;
+    }
+
+    /* Hidden inputs that get submitted with the form */
+    .time-hidden { display: none; }
+
+    /* ── Schedule slots ── */
+    .schedule-slots { display: flex; flex-direction: column; gap: 10px; }
+
+    .slot {
+      background: #1a1a1a;
+      border: 1px solid #252525;
+      border-radius: 10px;
+      padding: 1rem;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: start;
+    }
+
+    .slot-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .slot-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #555;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 6px;
+    }
+
+    .slot-remove {
+      background: none;
+      border: 1px solid #333;
+      color: #555;
+      border-radius: 6px;
+      padding: 5px 9px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: color 0.15s, border-color 0.15s;
+      font-family: inherit;
+      align-self: start;
+      margin-top: 0;
+    }
+    .slot-remove:hover { color: #f87171; border-color: #f87171; }
+
+    .add-slot-btn {
+      width: 100%;
+      padding: 9px;
+      background: transparent;
+      border: 1px dashed #333;
+      border-radius: 8px;
+      color: #555;
+      font-size: 13px;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+      font-family: inherit;
+      margin-top: 4px;
+    }
+    .add-slot-btn:hover { color: #f5c518; border-color: #f5c518; }
+
+    /* ── Slider ── */
+    .slider-box { display: flex; align-items: center; gap: 12px; }
+    input[type="range"] {
+      flex: 1; accent-color: #f5c518;
+      cursor: pointer; height: 4px;
+    }
+    .slider-val { font-size: 13px; color: #aaa; min-width: 60px; text-align: right; }
+
+    /* ── Toggle ── */
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #1a1a1a; border: 1px solid #252525; border-radius: 10px;
+      padding: 0.85rem 1rem; cursor: pointer;
+    }
+    .toggle-info { flex: 1; }
+    .toggle-title { font-size: 14px; font-weight: 600; color: #e8e8e8; }
+    .toggle-sub   { font-size: 12px; color: #555; margin-top: 2px; }
+    .toggle-right { margin-left: 1rem; }
+
+    input[type="checkbox"].toggle-cb { display: none; }
+    .toggle-switch {
+      display: block; width: 40px; height: 22px;
+      background: #333; border-radius: 11px;
+      cursor: pointer; position: relative; transition: background 0.2s;
+    }
+    .toggle-switch::after {
+      content: ""; position: absolute;
+      top: 3px; left: 3px; width: 16px; height: 16px;
+      background: #fff; border-radius: 50%; transition: transform 0.2s;
+    }
+    .toggle-cb:checked + .toggle-switch { background: #f5c518; }
+    .toggle-cb:checked + .toggle-switch::after { transform: translateX(18px); }
+
+    /* ── Submit ── */
+    .save-btn {
+      width: 100%; padding: 12px;
+      background: #f5c518; color: #0e0e0e;
+      font-size: 14px; font-weight: 700;
+      border: none; border-radius: 9px; cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+      font-family: inherit;
+    }
+    .save-btn:hover  { background: #ffd030; }
+    .save-btn:active { transform: scale(0.98); }
+
+    /* ── Bot control buttons ── */
+    .btn-row { display: flex; gap: 10px; }
+    .btn-row form { flex: 1; }
+
+    .start-btn, .stop-btn {
+      width: 100%; padding: 11px;
+      font-size: 13px; font-weight: 600;
+      border-radius: 8px; cursor: pointer;
+      border: 1px solid transparent;
+      transition: opacity 0.15s, transform 0.1s;
+      font-family: inherit;
+    }
+    .start-btn { background: #1a2e1a; color: #4ade80; border-color: #2a4a2a; }
+    .stop-btn  { background: #2e1a1a; color: #f87171; border-color: #4a2a2a; }
+    .start-btn:hover, .stop-btn:hover { opacity: 0.85; }
+    .start-btn:active, .stop-btn:active { transform: scale(0.98); }
+
+    /* ── Stat mini cards ── */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .stat-mini {
+      background: #1a1a1a;
+      border: 1px solid #222;
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+    }
+    .stat-mini-label { font-size: 11px; font-weight: 600; color: #555; text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 4px; }
+    .stat-mini-val   { font-size: 20px; font-weight: 700; color: #f5c518; }
+    .stat-mini.wide  { grid-column: span 2; }
+    .stat-mini-val.sm { font-size: 14px; font-weight: 500; color: #e8e8e8; }
+    .stat-mini-val.green { color: #4ade80; }
+    .stat-mini-val.red   { color: #f87171; }
+
+    /* ── Countdown ── */
+    #stat-countdown { font-size: 22px; font-weight: 700; color: #f5c518; }
+
+    /* ── Collapsible sections ── */
+    .collapsible {
+      border: 1px solid #222;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .collapsible-toggle {
+      display: flex; align-items: center; justify-content: space-between;
+      width: 100%; padding: 0.9rem 1.25rem;
+      background: #1a1a1a; border: none;
+      cursor: pointer; font-family: inherit;
+      transition: background 0.15s;
+    }
+    .collapsible-toggle:hover { background: #1e1e1e; }
+    .collapsible-title { font-size: 14px; font-weight: 600; color: #e8e8e8; }
+    .collapsible-chevron {
+      font-size: 12px; color: #444;
+      transition: transform 0.2s ease;
+      display: inline-block;
+    }
+    .collapsible-chevron.open { transform: rotate(180deg); }
+
+    .collapsible-body { display: none; padding: 1rem 1.25rem; background: #111; }
+    .collapsible-body.open { display: block; }
+
+    /* ── Live stat grid inside collapsible ── */
+    .live-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .live-card {
+      background: #1a1a1a; border: 1px solid #242424;
+      border-radius: 8px; padding: 0.75rem 1rem;
+    }
+    .live-card.wide { grid-column: span 2; }
+    .live-label {
+      display: block; font-size: 11px; font-weight: 600; color: #555;
+      text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 4px;
+    }
+    .live-val { display: block; font-size: 14px; font-weight: 500; color: #e8e8e8; word-break: break-all; }
+    .live-val.ok  { color: #4ade80; }
+    .live-val.err { color: #f87171; }
+
+    /* ── Post history ── */
+    .history-list {
+      display: flex; flex-direction: column; gap: 6px;
+      max-height: 320px; overflow-y: auto;
+    }
+    .history-list::-webkit-scrollbar { width: 4px; }
+    .history-list::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 2px; }
+
+    .history-entry {
+      display: flex; align-items: center; gap: 10px;
+      background: #1a1a1a; border: 1px solid #242424;
+      border-radius: 8px; padding: 0.6rem 0.9rem;
+      font-size: 13px;
+    }
+    .h-emoji  { font-size: 16px; flex-shrink: 0; }
+    .h-name   { flex: 1; font-weight: 500; color: #e8e8e8; }
+    .h-legend { font-size: 11px; font-weight: 700; color: #f5c518; background: #2a2400; border: 1px solid #4a3e00; border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
+    .h-time   { font-size: 12px; color: #444; white-space: nowrap; margin-left: auto; }
+    .h-empty  { font-size: 13px; color: #333; text-align: center; padding: 1.5rem 0; }
+
+    /* ── Timezone select ── */
+    select option { background: #1a1a1a; }
+
+    /* ── Custom select (timezone) ── */
+    .visually-hidden { display: none; }
+
+    .custom-select {
+      position: relative;
+    }
+
+    .custom-select-trigger {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 8px;
+      color: #e8e8e8;
+      font-size: 14px;
+      padding: 9px 12px;
+      cursor: pointer;
+      font-family: inherit;
+      text-align: left;
+      transition: border-color 0.15s;
+    }
+    .custom-select-trigger:hover { border-color: #3a3a3a; }
+    .custom-select-trigger.open  { border-color: #f5c518; }
+
+    .custom-select-trigger-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .custom-select-arrow {
+      color: #555;
+      font-size: 11px;
+      margin-left: 8px;
+      transition: transform 0.2s ease, color 0.2s ease;
+      flex-shrink: 0;
+    }
+    .custom-select-trigger.open .custom-select-arrow { transform: rotate(180deg); color: #f5c518; }
+
+    .custom-select-panel {
+      display: none;
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      max-height: 280px;
+      overflow-y: auto;
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 10px;
+      padding: 6px;
+      z-index: 50;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+    }
+    .custom-select-panel.open { display: block; }
+    .custom-select-panel::-webkit-scrollbar { width: 4px; }
+    .custom-select-panel::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 2px; }
+
+    .custom-select-group-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: #555;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      padding: 10px 10px 4px;
+    }
+    .custom-select-group-label:first-child { padding-top: 6px; }
+
+    .custom-select-option {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: none;
+      border: none;
+      color: #ccc;
+      font-size: 13px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.12s, color 0.12s;
+    }
+    .custom-select-option:hover   { background: #242400; color: #f5c518; }
+    .custom-select-option.selected {
+      background: #2a2400;
+      color: #f5c518;
+      font-weight: 600;
+    }
+
+    /* ── Divider ── */
+    .divider { border: none; border-top: 1px solid #1e1e1e; margin: 1.1rem 0; }
+
+  </style>
+</head>
+
+<body>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <div class="topbar">
+    <div class="logo">🧀 Daily Cheese</div>
+    <div class="topbar-right">
+      <span class="unsaved-badge" id="unsavedBadge">● Unsaved changes</span>
+      <div class="user">
+        <img src="https://cdn.discordapp.com/avatars/<%= user.id %>/<%= user.avatar %>.png" alt="">
+        <span><%= user.username %></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+
+    <div class="page-header">
+      <a href="/servers" class="back-btn">← Back to server select</a>
+      <h1>🧀 Cheese Bot Dashboard</h1>
+      <p>Configure your cheese drops.</p>
+    </div>
+
+    <div class="grid">
+
+      <!-- ══ LEFT COLUMN ══ -->
+
+      <!-- Server info -->
+      <div class="card">
+        <div class="card-title">🏠 Server</div>
+        <% if (typeof guild !== "undefined") { %>
+          <div class="server-box">
+            <% if (guild.icon) { %>
+              <img
+                class="server-icon-img"
+                src="https://cdn.discordapp.com/icons/<%= guild.id %>/<%= guild.icon %>.png"
+                alt=""
+              >
+            <% } else { %>
+              <div class="server-icon">🧀</div>
+            <% } %>
+            <div>
+              <div class="server-name"><%= guild.name %></div>
+              <div class="server-id"><%= guild.id %></div>
+            </div>
+          </div>
+        <% } else { %>
+          <p style="color:#f87171; font-size:14px;">No server selected</p>
+        <% } %>
+      </div>
+
+      <!-- Bot controls -->
+      <div class="card">
+        <div class="card-title">⚙️ Bot Controls</div>
+        <div class="btn-row">
+          <form action="/startbot/<%= guild?.id %>" method="POST">
+            <button class="start-btn" type="submit">▶ Start Bot</button>
+          </form>
+          <form action="/stopbot/<%= guild?.id %>" method="POST">
+            <button class="stop-btn" type="submit">■ Stop Bot</button>
+          </form>
+        </div>
+        <hr class="divider">
+        <div class="stat-grid" style="margin-top:0;">
+          <div class="stat-mini">
+            <div class="stat-mini-label">Status</div>
+            <div class="stat-mini-val sm" id="stat-status">—</div>
+          </div>
+          <div class="stat-mini">
+            <div class="stat-mini-label">Ping</div>
+            <div class="stat-mini-val sm" id="stat-ping">—</div>
+          </div>
+          <div class="stat-mini">
+            <div class="stat-mini-label">Posted Today</div>
+            <div class="stat-mini-val" id="stat-today">—</div>
+          </div>
+          <div class="stat-mini">
+            <div class="stat-mini-label">Total Posted</div>
+            <div class="stat-mini-val" id="stat-total">—</div>
+          </div>
+          <div class="stat-mini wide">
+            <div class="stat-mini-label">⏱ Next Post In</div>
+            <div id="stat-countdown">—</div>
+          </div>
+          <div class="stat-mini wide">
+            <div class="stat-mini-label">Uptime</div>
+            <div class="stat-mini-val sm" id="stat-uptime">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Settings form -->
+      <div class="card full">
+        <div class="card-title">🛠 Settings</div>
+
+        <form action="/dashboard/<%= guild?.id %>/save" method="POST" id="settingsForm">
+
+          <div class="grid" style="gap: 1.1rem;">
+
+            <!-- Channel ID -->
+            <div class="field full">
+              <label class="field-label">Channel ID</label>
+              <div class="channel-row">
+                <input
+                  type="text"
+                  name="channelId"
+                  id="channelIdInput"
+                  value="<%= config?.channelId || '' %>"
+                  placeholder="Paste Discord channel ID"
+                  required
+                >
+                <button type="button" class="copy-btn" id="copyBtn">Copy</button>
+              </div>
+            </div>
+
+            <!-- Legendary chance -->
+            <div class="field">
+              <label class="field-label">Legendary Cheese Chance</label>
+              <div class="slider-box">
+                <input
+                  type="range" min="50" max="500" step="1"
+                  value="<%= config?.legendaryChance || 200 %>"
+                  id="legendarySlider" name="legendaryChance"
+                >
+                <span class="slider-val" id="legendaryValue">1 / <%= config?.legendaryChance || 200 %></span>
+              </div>
+            </div>
+
+            <!-- Timezone -->
+            <div class="field">
+              <label class="field-label">Timezone</label>
+              <div class="custom-select" id="timezoneCustom">
+                <button type="button" class="custom-select-trigger" id="timezoneTrigger">
+                  <span class="custom-select-trigger-label" id="timezoneTriggerLabel">Select timezone</span>
+                  <span class="custom-select-arrow">▾</span>
+                </button>
+                <div class="custom-select-panel" id="timezonePanel"></div>
+              </div>
+              <select name="timezone" id="timezoneSelect" class="visually-hidden">
+                <optgroup label="UTC">
+                  <option value="UTC" <%= config?.timezone == "UTC" ? "selected" : "" %>>UTC</option>
+                </optgroup>
+                <optgroup label="Africa">
+                  <option value="Africa/Abidjan"      <%= config?.timezone == "Africa/Abidjan"      ? "selected" : "" %>>Abidjan (GMT+0)</option>
+                  <option value="Africa/Accra"         <%= config?.timezone == "Africa/Accra"         ? "selected" : "" %>>Accra (GMT+0)</option>
+                  <option value="Africa/Addis_Ababa"   <%= config?.timezone == "Africa/Addis_Ababa"   ? "selected" : "" %>>Addis Ababa (GMT+3)</option>
+                  <option value="Africa/Algiers"       <%= config?.timezone == "Africa/Algiers"       ? "selected" : "" %>>Algiers (GMT+1)</option>
+                  <option value="Africa/Cairo"         <%= config?.timezone == "Africa/Cairo"         ? "selected" : "" %>>Cairo (GMT+2)</option>
+                  <option value="Africa/Casablanca"    <%= config?.timezone == "Africa/Casablanca"    ? "selected" : "" %>>Casablanca (GMT+1)</option>
+                  <option value="Africa/Johannesburg"  <%= config?.timezone == "Africa/Johannesburg"  ? "selected" : "" %>>Johannesburg (GMT+2)</option>
+                  <option value="Africa/Kampala"       <%= config?.timezone == "Africa/Kampala"       ? "selected" : "" %>>Kampala (GMT+3)</option>
+                  <option value="Africa/Lagos"         <%= config?.timezone == "Africa/Lagos"         ? "selected" : "" %>>Lagos (GMT+1)</option>
+                  <option value="Africa/Nairobi"       <%= config?.timezone == "Africa/Nairobi"       ? "selected" : "" %>>Nairobi (GMT+3)</option>
+                  <option value="Africa/Tunis"         <%= config?.timezone == "Africa/Tunis"         ? "selected" : "" %>>Tunis (GMT+1)</option>
+                </optgroup>
+                <optgroup label="Americas">
+                  <option value="America/Anchorage"    <%= config?.timezone == "America/Anchorage"    ? "selected" : "" %>>Anchorage (GMT-9)</option>
+                  <option value="America/Bogota"       <%= config?.timezone == "America/Bogota"       ? "selected" : "" %>>Bogotá (GMT-5)</option>
+                  <option value="America/Buenos_Aires" <%= config?.timezone == "America/Buenos_Aires" ? "selected" : "" %>>Buenos Aires (GMT-3)</option>
+                  <option value="America/Caracas"      <%= config?.timezone == "America/Caracas"      ? "selected" : "" %>>Caracas (GMT-4)</option>
+                  <option value="America/Chicago"      <%= config?.timezone == "America/Chicago"      ? "selected" : "" %>>Chicago — CT (GMT-6)</option>
+                  <option value="America/Denver"       <%= config?.timezone == "America/Denver"       ? "selected" : "" %>>Denver — MT (GMT-7)</option>
+                  <option value="America/Halifax"      <%= config?.timezone == "America/Halifax"      ? "selected" : "" %>>Halifax — AT (GMT-4)</option>
+                  <option value="America/Havana"       <%= config?.timezone == "America/Havana"       ? "selected" : "" %>>Havana (GMT-5)</option>
+                  <option value="America/Lima"         <%= config?.timezone == "America/Lima"         ? "selected" : "" %>>Lima (GMT-5)</option>
+                  <option value="America/Los_Angeles"  <%= config?.timezone == "America/Los_Angeles"  ? "selected" : "" %>>Los Angeles — PT (GMT-8)</option>
+                  <option value="America/Mexico_City"  <%= config?.timezone == "America/Mexico_City"  ? "selected" : "" %>>Mexico City (GMT-6)</option>
+                  <option value="America/New_York"     <%= config?.timezone == "America/New_York"     ? "selected" : "" %>>New York — ET (GMT-5)</option>
+                  <option value="America/Phoenix"      <%= config?.timezone == "America/Phoenix"      ? "selected" : "" %>>Phoenix — no DST (GMT-7)</option>
+                  <option value="America/Santiago"     <%= config?.timezone == "America/Santiago"     ? "selected" : "" %>>Santiago (GMT-4)</option>
+                  <option value="America/Sao_Paulo"    <%= config?.timezone == "America/Sao_Paulo"    ? "selected" : "" %>>São Paulo (GMT-3)</option>
+                  <option value="America/St_Johns"     <%= config?.timezone == "America/St_Johns"     ? "selected" : "" %>>St. John's — NT (GMT-3:30)</option>
+                  <option value="America/Toronto"      <%= config?.timezone == "America/Toronto"      ? "selected" : "" %>>Toronto — ET (GMT-5)</option>
+                  <option value="America/Vancouver"    <%= config?.timezone == "America/Vancouver"    ? "selected" : "" %>>Vancouver — PT (GMT-8)</option>
+                  <option value="America/Winnipeg"     <%= config?.timezone == "America/Winnipeg"     ? "selected" : "" %>>Winnipeg — CT (GMT-6)</option>
+                </optgroup>
+                <optgroup label="Asia">
+                  <option value="Asia/Almaty"          <%= config?.timezone == "Asia/Almaty"          ? "selected" : "" %>>Almaty (GMT+6)</option>
+                  <option value="Asia/Baghdad"         <%= config?.timezone == "Asia/Baghdad"         ? "selected" : "" %>>Baghdad (GMT+3)</option>
+                  <option value="Asia/Baku"            <%= config?.timezone == "Asia/Baku"            ? "selected" : "" %>>Baku (GMT+4)</option>
+                  <option value="Asia/Bangkok"         <%= config?.timezone == "Asia/Bangkok"         ? "selected" : "" %>>Bangkok (GMT+7)</option>
+                  <option value="Asia/Colombo"         <%= config?.timezone == "Asia/Colombo"         ? "selected" : "" %>>Colombo (GMT+5:30)</option>
+                  <option value="Asia/Dhaka"           <%= config?.timezone == "Asia/Dhaka"           ? "selected" : "" %>>Dhaka (GMT+6)</option>
+                  <option value="Asia/Dubai"           <%= config?.timezone == "Asia/Dubai"           ? "selected" : "" %>>Dubai (GMT+4)</option>
+                  <option value="Asia/Ho_Chi_Minh"     <%= config?.timezone == "Asia/Ho_Chi_Minh"     ? "selected" : "" %>>Ho Chi Minh City (GMT+7)</option>
+                  <option value="Asia/Hong_Kong"       <%= config?.timezone == "Asia/Hong_Kong"       ? "selected" : "" %>>Hong Kong (GMT+8)</option>
+                  <option value="Asia/Jakarta"         <%= config?.timezone == "Asia/Jakarta"         ? "selected" : "" %>>Jakarta (GMT+7)</option>
+                  <option value="Asia/Jerusalem"       <%= config?.timezone == "Asia/Jerusalem"       ? "selected" : "" %>>Jerusalem (GMT+3)</option>
+                  <option value="Asia/Karachi"         <%= config?.timezone == "Asia/Karachi"         ? "selected" : "" %>>Karachi (GMT+5)</option>
+                  <option value="Asia/Kathmandu"       <%= config?.timezone == "Asia/Kathmandu"       ? "selected" : "" %>>Kathmandu (GMT+5:45)</option>
+                  <option value="Asia/Kolkata"         <%= config?.timezone == "Asia/Kolkata"         ? "selected" : "" %>>Kolkata / Mumbai (GMT+5:30)</option>
+                  <option value="Asia/Kuala_Lumpur"    <%= config?.timezone == "Asia/Kuala_Lumpur"    ? "selected" : "" %>>Kuala Lumpur (GMT+8)</option>
+                  <option value="Asia/Kuwait"          <%= config?.timezone == "Asia/Kuwait"          ? "selected" : "" %>>Kuwait (GMT+3)</option>
+                  <option value="Asia/Manila"          <%= config?.timezone == "Asia/Manila"          ? "selected" : "" %>>Manila (GMT+8)</option>
+                  <option value="Asia/Riyadh"          <%= config?.timezone == "Asia/Riyadh"          ? "selected" : "" %>>Riyadh (GMT+3)</option>
+                  <option value="Asia/Seoul"           <%= config?.timezone == "Asia/Seoul"           ? "selected" : "" %>>Seoul (GMT+9)</option>
+                  <option value="Asia/Shanghai"        <%= config?.timezone == "Asia/Shanghai"        ? "selected" : "" %>>Shanghai / Beijing (GMT+8)</option>
+                  <option value="Asia/Singapore"       <%= config?.timezone == "Asia/Singapore"       ? "selected" : "" %>>Singapore (GMT+8)</option>
+                  <option value="Asia/Taipei"          <%= config?.timezone == "Asia/Taipei"          ? "selected" : "" %>>Taipei (GMT+8)</option>
+                  <option value="Asia/Tashkent"        <%= config?.timezone == "Asia/Tashkent"        ? "selected" : "" %>>Tashkent (GMT+5)</option>
+                  <option value="Asia/Tehran"          <%= config?.timezone == "Asia/Tehran"          ? "selected" : "" %>>Tehran (GMT+3:30)</option>
+                  <option value="Asia/Tokyo"           <%= config?.timezone == "Asia/Tokyo"           ? "selected" : "" %>>Tokyo (GMT+9)</option>
+                  <option value="Asia/Vladivostok"     <%= config?.timezone == "Asia/Vladivostok"     ? "selected" : "" %>>Vladivostok (GMT+10)</option>
+                  <option value="Asia/Yekaterinburg"   <%= config?.timezone == "Asia/Yekaterinburg"   ? "selected" : "" %>>Yekaterinburg (GMT+5)</option>
+                  <option value="Asia/Yerevan"         <%= config?.timezone == "Asia/Yerevan"         ? "selected" : "" %>>Yerevan (GMT+4)</option>
+                </optgroup>
+                <optgroup label="Atlantic">
+                  <option value="Atlantic/Azores"      <%= config?.timezone == "Atlantic/Azores"      ? "selected" : "" %>>Azores (GMT-1)</option>
+                  <option value="Atlantic/Cape_Verde"  <%= config?.timezone == "Atlantic/Cape_Verde"  ? "selected" : "" %>>Cape Verde (GMT-1)</option>
+                  <option value="Atlantic/Reykjavik"   <%= config?.timezone == "Atlantic/Reykjavik"   ? "selected" : "" %>>Reykjavik (GMT+0)</option>
+                </optgroup>
+                <optgroup label="Australia &amp; Pacific">
+                  <option value="Australia/Adelaide"   <%= config?.timezone == "Australia/Adelaide"   ? "selected" : "" %>>Adelaide (GMT+9:30)</option>
+                  <option value="Australia/Brisbane"   <%= config?.timezone == "Australia/Brisbane"   ? "selected" : "" %>>Brisbane (GMT+10)</option>
+                  <option value="Australia/Darwin"     <%= config?.timezone == "Australia/Darwin"     ? "selected" : "" %>>Darwin (GMT+9:30)</option>
+                  <option value="Australia/Perth"      <%= config?.timezone == "Australia/Perth"      ? "selected" : "" %>>Perth (GMT+8)</option>
+                  <option value="Australia/Sydney"     <%= config?.timezone == "Australia/Sydney"     ? "selected" : "" %>>Sydney / Melbourne (GMT+10)</option>
+                  <option value="Pacific/Auckland"     <%= config?.timezone == "Pacific/Auckland"     ? "selected" : "" %>>Auckland (GMT+12)</option>
+                  <option value="Pacific/Fiji"         <%= config?.timezone == "Pacific/Fiji"         ? "selected" : "" %>>Fiji (GMT+12)</option>
+                  <option value="Pacific/Guam"         <%= config?.timezone == "Pacific/Guam"         ? "selected" : "" %>>Guam (GMT+10)</option>
+                  <option value="Pacific/Honolulu"     <%= config?.timezone == "Pacific/Honolulu"     ? "selected" : "" %>>Honolulu (GMT-10)</option>
+                  <option value="Pacific/Port_Moresby" <%= config?.timezone == "Pacific/Port_Moresby" ? "selected" : "" %>>Port Moresby (GMT+10)</option>
+                  <option value="Pacific/Tongatapu"    <%= config?.timezone == "Pacific/Tongatapu"    ? "selected" : "" %>>Tongatapu (GMT+13)</option>
+                </optgroup>
+                <optgroup label="Europe">
+                  <option value="Europe/Amsterdam"     <%= config?.timezone == "Europe/Amsterdam"     ? "selected" : "" %>>Amsterdam (GMT+1)</option>
+                  <option value="Europe/Athens"        <%= config?.timezone == "Europe/Athens"        ? "selected" : "" %>>Athens (GMT+2)</option>
+                  <option value="Europe/Berlin"        <%= config?.timezone == "Europe/Berlin"        ? "selected" : "" %>>Berlin (GMT+1)</option>
+                  <option value="Europe/Brussels"      <%= config?.timezone == "Europe/Brussels"      ? "selected" : "" %>>Brussels (GMT+1)</option>
+                  <option value="Europe/Bucharest"     <%= config?.timezone == "Europe/Bucharest"     ? "selected" : "" %>>Bucharest (GMT+2)</option>
+                  <option value="Europe/Budapest"      <%= config?.timezone == "Europe/Budapest"      ? "selected" : "" %>>Budapest (GMT+1)</option>
+                  <option value="Europe/Copenhagen"    <%= config?.timezone == "Europe/Copenhagen"    ? "selected" : "" %>>Copenhagen (GMT+1)</option>
+                  <option value="Europe/Dublin"        <%= config?.timezone == "Europe/Dublin"        ? "selected" : "" %>>Dublin (GMT+1)</option>
+                  <option value="Europe/Helsinki"      <%= config?.timezone == "Europe/Helsinki"      ? "selected" : "" %>>Helsinki (GMT+2)</option>
+                  <option value="Europe/Istanbul"      <%= config?.timezone == "Europe/Istanbul"      ? "selected" : "" %>>Istanbul (GMT+3)</option>
+                  <option value="Europe/Kiev"          <%= config?.timezone == "Europe/Kiev"          ? "selected" : "" %>>Kyiv (GMT+2)</option>
+                  <option value="Europe/Lisbon"        <%= config?.timezone == "Europe/Lisbon"        ? "selected" : "" %>>Lisbon (GMT+1)</option>
+                  <option value="Europe/London"        <%= config?.timezone == "Europe/London"        ? "selected" : "" %>>London (GMT+1)</option>
+                  <option value="Europe/Madrid"        <%= config?.timezone == "Europe/Madrid"        ? "selected" : "" %>>Madrid (GMT+1)</option>
+                  <option value="Europe/Moscow"        <%= config?.timezone == "Europe/Moscow"        ? "selected" : "" %>>Moscow (GMT+3)</option>
+                  <option value="Europe/Oslo"          <%= config?.timezone == "Europe/Oslo"          ? "selected" : "" %>>Oslo (GMT+1)</option>
+                  <option value="Europe/Paris"         <%= config?.timezone == "Europe/Paris"         ? "selected" : "" %>>Paris (GMT+1)</option>
+                  <option value="Europe/Prague"        <%= config?.timezone == "Europe/Prague"        ? "selected" : "" %>>Prague (GMT+1)</option>
+                  <option value="Europe/Rome"          <%= config?.timezone == "Europe/Rome"          ? "selected" : "" %>>Rome (GMT+1)</option>
+                  <option value="Europe/Sofia"         <%= config?.timezone == "Europe/Sofia"         ? "selected" : "" %>>Sofia (GMT+2)</option>
+                  <option value="Europe/Stockholm"     <%= config?.timezone == "Europe/Stockholm"     ? "selected" : "" %>>Stockholm (GMT+1)</option>
+                  <option value="Europe/Vienna"        <%= config?.timezone == "Europe/Vienna"        ? "selected" : "" %>>Vienna (GMT+1)</option>
+                  <option value="Europe/Warsaw"        <%= config?.timezone == "Europe/Warsaw"        ? "selected" : "" %>>Warsaw (GMT+1)</option>
+                  <option value="Europe/Zurich"        <%= config?.timezone == "Europe/Zurich"        ? "selected" : "" %>>Zurich (GMT+1)</option>
+                </optgroup>
+                <optgroup label="Indian Ocean">
+                  <option value="Indian/Maldives"      <%= config?.timezone == "Indian/Maldives"      ? "selected" : "" %>>Maldives (GMT+5)</option>
+                  <option value="Indian/Mauritius"     <%= config?.timezone == "Indian/Mauritius"     ? "selected" : "" %>>Mauritius (GMT+4)</option>
+                </optgroup>
+              </select>
+            </div>
+
+            <!-- Enable toggle -->
+            <div class="field full">
+              <label class="toggle-row" style="cursor:pointer;">
+                <div class="toggle-info">
+                  <div class="toggle-title">Enable scheduled posting</div>
+                  <div class="toggle-sub">Bot will post cheese at your scheduled times</div>
+                </div>
+                <div class="toggle-right">
+                  <input type="checkbox" class="toggle-cb" name="enabled" id="enabledToggle" <%= config?.enabled ? "checked" : "" %>>
+                  <label for="enabledToggle" class="toggle-switch"></label>
+                </div>
+              </label>
+            </div>
+
+          </div>
+
+          <!-- Schedule slots -->
+          <div class="field full" style="margin-top:1.1rem;">
+            <label class="field-label">Posting Times</label>
+            <div class="schedule-slots" id="scheduleSlots">
+              <!-- Slots injected by JS below -->
+            </div>
+            <button type="button" class="add-slot-btn" id="addSlotBtn">+ Add another time</button>
+          </div>
+
+          <button type="submit" class="save-btn" style="margin-top:1.25rem;">💾 Save settings</button>
+
+        </form>
+      </div>
+
+      <!-- ══ RIGHT COLUMN — Live Stats ══ -->
+      <div class="card full">
+        <div class="card-title">📡 Live Stats &amp; History</div>
+
+        <!-- Live stats collapsible -->
+        <div class="collapsible" id="liveCollapsible">
+          <button class="collapsible-toggle" type="button" id="liveToggle">
+            <span class="collapsible-title">Live Stats</span>
+            <span class="collapsible-chevron" id="liveChevron">▼</span>
+          </button>
+          <div class="collapsible-body" id="liveBody">
+            <div class="live-grid">
+              <div class="live-card">
+                <span class="live-label">Status</span>
+                <span class="live-val" id="stat-status">—</span>
+              </div>
+              <div class="live-card">
+                <span class="live-label">Uptime</span>
+                <span class="live-val" id="stat-uptime2">—</span>
+              </div>
+              <div class="live-card">
+                <span class="live-label">Posted Today</span>
+                <span class="live-val" id="stat-today2">—</span>
+              </div>
+              <div class="live-card">
+                <span class="live-label">Total Posted</span>
+                <span class="live-val" id="stat-total2">—</span>
+              </div>
+              <div class="live-card wide">
+                <span class="live-label">Last Posted</span>
+                <span class="live-val" id="stat-last">—</span>
+              </div>
+              <div class="live-card wide">
+                <span class="live-label">Last Server</span>
+                <span class="live-val" id="stat-guild">—</span>
+              </div>
+              <div class="live-card wide">
+                <span class="live-label">Last Error</span>
+                <span class="live-val ok" id="stat-error">None</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Post history collapsible -->
+        <div class="collapsible" style="margin-top:10px;" id="historyCollapsible">
+          <button class="collapsible-toggle" type="button" id="historyToggle">
+            <span class="collapsible-title">Post History</span>
+            <span class="collapsible-chevron" id="historyChevron">▼</span>
+          </button>
+          <div class="collapsible-body" id="historyBody">
+            <div class="history-list" id="historyList">
+              <div class="h-empty">No posts yet.</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+
+    /* ══════════════════════════════════════
+       TOAST
+    ══════════════════════════════════════ */
+    function showToast(msg, type = "success") {
+      const t = document.getElementById("toast");
+      t.textContent = (type === "success" ? "✅ " : "❌ ") + msg;
+      t.className = "toast" + (type === "error" ? " error" : "");
+      // Force reflow
+      void t.offsetWidth;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 2800);
+    }
+
+    // Check URL for ?saved=1 after form redirect
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get("saved") === "1") {
+      showToast("Settings saved!");
+      // Clean the URL
+      history.replaceState({}, "", window.location.pathname);
+    }
+
+    /* ══════════════════════════════════════
+       UNSAVED CHANGES
+    ══════════════════════════════════════ */
+    const settingsForm = document.getElementById("settingsForm");
+    const unsavedBadge = document.getElementById("unsavedBadge");
+    let isDirty = false;
+
+    settingsForm.addEventListener("input", () => {
+      isDirty = true;
+      unsavedBadge.classList.add("visible");
+    });
+    settingsForm.addEventListener("submit", () => {
+      isDirty = false;
+      unsavedBadge.classList.remove("visible");
+    });
+    window.addEventListener("beforeunload", (e) => {
+      if (isDirty) { e.preventDefault(); e.returnValue = ""; }
+    });
+
+    /* ══════════════════════════════════════
+       COPY CHANNEL ID
+    ══════════════════════════════════════ */
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      const val = document.getElementById("channelIdInput").value;
+      if (!val) return;
+      navigator.clipboard.writeText(val).then(() => {
+        const btn = document.getElementById("copyBtn");
+        btn.textContent = "Copied!";
+        btn.classList.add("copied");
+        setTimeout(() => { btn.textContent = "Copy"; btn.classList.remove("copied"); }, 2000);
+      });
+    });
+
+    /* ══════════════════════════════════════
+       SLIDER
+    ══════════════════════════════════════ */
+    const slider = document.getElementById("legendarySlider");
+    const sliderOut = document.getElementById("legendaryValue");
+    slider.oninput = () => { sliderOut.textContent = "1 / " + slider.value; };
+
+    /* ══════════════════════════════════════
+       CUSTOM TIMEZONE DROPDOWN
+       (mirrors the hidden native <select> so
+       the rest of the page — countdown, form
+       submit, isDirty tracking — keeps working
+       untouched)
+    ══════════════════════════════════════ */
+    (function initCustomTimezoneSelect() {
+      const select  = document.getElementById("timezoneSelect");
+      const wrapper = document.getElementById("timezoneCustom");
+      const trigger = document.getElementById("timezoneTrigger");
+      const label   = document.getElementById("timezoneTriggerLabel");
+      const panel   = document.getElementById("timezonePanel");
+      if (!select || !wrapper) return;
+
+      function makeOption(opt) {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "custom-select-option" + (opt.selected ? " selected" : "");
+        item.textContent = opt.textContent;
+        item.dataset.value = opt.value;
+        item.addEventListener("click", () => {
+          select.value = opt.value;
+          // Let the rest of the page (isDirty, countdown) react normally
+          select.dispatchEvent(new Event("input", { bubbles: true }));
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+          updateLabel();
+          closePanel();
+          panel.querySelectorAll(".custom-select-option").forEach(o =>
+            o.classList.toggle("selected", o.dataset.value === opt.value)
+          );
+        });
+        return item;
+      }
+
+      function buildPanel() {
+        panel.innerHTML = "";
+        Array.from(select.children).forEach(node => {
+          if (node.tagName === "OPTGROUP") {
+            const groupLabel = document.createElement("div");
+            groupLabel.className = "custom-select-group-label";
+            groupLabel.textContent = node.label;
+            panel.appendChild(groupLabel);
+            Array.from(node.children).forEach(opt => panel.appendChild(makeOption(opt)));
+          } else if (node.tagName === "OPTION") {
+            panel.appendChild(makeOption(node));
+          }
+        });
+      }
+
+      function updateLabel() {
+        const selectedOpt = select.options[select.selectedIndex];
+        label.textContent = selectedOpt ? selectedOpt.textContent : "Select timezone";
+      }
+
+      function openPanel() {
+        panel.classList.add("open");
+        trigger.classList.add("open");
+        const current = panel.querySelector(".custom-select-option.selected");
+        if (current) current.scrollIntoView({ block: "nearest" });
+      }
+
+      function closePanel() {
+        panel.classList.remove("open");
+        trigger.classList.remove("open");
+      }
+
+      trigger.addEventListener("click", (e) => {
+        e.stopPropagation();
+        panel.classList.contains("open") ? closePanel() : openPanel();
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!wrapper.contains(e.target)) closePanel();
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closePanel();
+      });
+
+      buildPanel();
+      updateLabel();
+    })();
+
+    /* ══════════════════════════════════════
+       CUSTOM TIME PICKER
+    ══════════════════════════════════════ */
+    function createTimePicker(containerId, namePrefix, initHour, initMinute, initAmpm) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+
+      let hour   = Math.max(1, Math.min(12, initHour   || 9));
+      let minute = Math.max(0, Math.min(59, initMinute || 0));
+      let ampm   = (initAmpm === "PM") ? "PM" : "AM";
+
+      function render() {
+        container.innerHTML = `
+          <div class="time-picker">
+            <div class="time-picker-col">
+              <button class="time-picker-arrow" data-action="hour-up" type="button">▲</button>
+              <div class="time-picker-val">${String(hour).padStart(2,"0")}</div>
+              <div class="time-picker-label">Hour</div>
+              <button class="time-picker-arrow" data-action="hour-down" type="button">▼</button>
+            </div>
+            <div class="time-sep">:</div>
+            <div class="time-picker-col">
+              <button class="time-picker-arrow" data-action="min-up" type="button">▲</button>
+              <div class="time-picker-val">${String(minute).padStart(2,"0")}</div>
+              <div class="time-picker-label">Min</div>
+              <button class="time-picker-arrow" data-action="min-down" type="button">▼</button>
+            </div>
+            <div class="time-picker-col time-picker-ampm">
+              <button class="time-picker-arrow" data-action="ampm-toggle" type="button">▲</button>
+              <div class="time-picker-val">${ampm}</div>
+              <div class="time-picker-label">AM/PM</div>
+              <button class="time-picker-arrow" data-action="ampm-toggle" type="button">▼</button>
+            </div>
+          </div>
+          <input type="hidden" name="${namePrefix}[hour]"   value="${hour}">
+          <input type="hidden" name="${namePrefix}[minute]" value="${minute}">
+          <input type="hidden" name="${namePrefix}[ampm]"   value="${ampm}">
+        `;
+
+        container.querySelectorAll(".time-picker-arrow").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const action = btn.dataset.action;
+            if      (action === "hour-up")     { hour   = hour   === 12 ? 1  : hour   + 1; }
+            else if (action === "hour-down")   { hour   = hour   === 1  ? 12 : hour   - 1; }
+            else if (action === "min-up")      { minute = minute === 59 ? 0  : minute + 1; }
+            else if (action === "min-down")    { minute = minute === 0  ? 59 : minute - 1; }
+            else if (action === "ampm-toggle") { ampm   = ampm   === "AM" ? "PM" : "AM";  }
+            isDirty = true;
+            unsavedBadge.classList.add("visible");
+            render();
+          });
+        });
+      }
+
+      render();
+    }
+
+    /* ══════════════════════════════════════
+       SCHEDULE SLOTS (multiple times)
+    ══════════════════════════════════════ */
+
+    // Load existing slots from EJS — falls back to single legacy slot
+    const savedSlots = <%- JSON.stringify(
+      (config?.scheduleSlots && config.scheduleSlots.length)
+        ? config.scheduleSlots
+        : [{ hour: config?.hour || 9, minute: config?.minute || 0, ampm: config?.ampm || "AM" }]
+    ) %>;
+
+    let slotCount = 0;
+
+    function addSlot(initHour, initMinute, initAmpm) {
+      const idx = slotCount++;
+      const slots = document.getElementById("scheduleSlots");
+
+      const slotEl = document.createElement("div");
+      slotEl.className = "slot";
+      slotEl.dataset.idx = idx;
+      slotEl.innerHTML = `
+        <div>
+          <div class="slot-label">Time ${idx + 1}</div>
+          <div id="timepicker-${idx}"></div>
+        </div>
+        <button type="button" class="slot-remove" title="Remove this time">✕</button>
+      `;
+
+      slotEl.querySelector(".slot-remove").addEventListener("click", () => {
+        slotEl.remove();
+        // Re-label remaining slots
+        document.querySelectorAll(".slot").forEach((s, i) => {
+          s.querySelector(".slot-label").textContent = `Time ${i + 1}`;
+        });
+        isDirty = true;
+        unsavedBadge.classList.add("visible");
+      });
+
+      slots.appendChild(slotEl);
+      createTimePicker(`timepicker-${idx}`, `slots[${idx}]`, initHour, initMinute, initAmpm);
+    }
+
+    // Seed saved slots
+    savedSlots.forEach(s => addSlot(s.hour, s.minute, s.ampm));
+
+    document.getElementById("addSlotBtn").addEventListener("click", () => {
+      addSlot(9, 0, "AM");
+      isDirty = true;
+      unsavedBadge.classList.add("visible");
+    });
+
+    /* ══════════════════════════════════════
+       COLLAPSIBLES (closed by default)
+    ══════════════════════════════════════ */
+    function makeCollapsible(toggleId, bodyId, chevronId) {
+      const toggle  = document.getElementById(toggleId);
+      const body    = document.getElementById(bodyId);
+      const chevron = document.getElementById(chevronId);
+
+      // Closed by default — body has display:none from CSS
+      toggle.addEventListener("click", () => {
+        const isOpen = body.classList.contains("open");
+        body.classList.toggle("open", !isOpen);
+        chevron.classList.toggle("open", !isOpen);
+        toggle.setAttribute("aria-expanded", String(!isOpen));
+      });
+    }
+
+    makeCollapsible("liveToggle",    "liveBody",    "liveChevron");
+    makeCollapsible("historyToggle", "historyBody", "historyChevron");
+
+    /* ══════════════════════════════════════
+       COUNTDOWN (ticks every second)
+    ══════════════════════════════════════ */
+    (function startCountdown() {
+      const timezone = document.getElementById("timezoneSelect").value;
+
+      function getNextPost() {
+        const slots = document.querySelectorAll(".slot");
+        const now   = new Date();
+        let nearest = null;
+
+        slots.forEach(slot => {
+          const idx      = slot.dataset.idx;
+          const hourEl   = slot.querySelector(`input[name="slots[${idx}][hour]"]`);
+          const minEl    = slot.querySelector(`input[name="slots[${idx}][minute]"]`);
+          const ampmEl   = slot.querySelector(`input[name="slots[${idx}][ampm]"]`);
+          if (!hourEl) return;
+
+          let h = parseInt(hourEl.value, 10) % 12;
+          if (ampmEl.value === "PM") h += 12;
+          const m = parseInt(minEl.value, 10);
+
+          try {
+            const parts = new Intl.DateTimeFormat("en-US", {
+              timeZone: timezone,
+              year: "numeric", month: "numeric", day: "numeric",
+              hour: "numeric", minute: "numeric", second: "numeric", hour12: false
+            }).formatToParts(now);
+            const get = (t) => parseInt(parts.find(p => p.type === t)?.value || "0", 10);
+            const tzH = get("hour"), tzM = get("minute"), tzS = get("second");
+            const tzY = get("year"), tzMo = get("month"),  tzD = get("day");
+            const offset = now - new Date(Date.UTC(tzY, tzMo - 1, tzD, tzH, tzM, tzS));
+            let target = new Date(Date.UTC(tzY, tzMo - 1, tzD, h, m, 0) - offset);
+            if (target <= now) target = new Date(target.getTime() + 86400000);
+            if (!nearest || target < nearest) nearest = target;
+          } catch (e) {}
+        });
+
+        return nearest;
+      }
+
+      function tick() {
+        const next = getNextPost();
+        const el   = document.getElementById("stat-countdown");
+        if (!next || !el) return;
+        const diff = Math.max(0, Math.floor((next - Date.now()) / 1000));
+        const h = Math.floor(diff / 3600);
+        const m = Math.floor((diff % 3600) / 60);
+        const s = diff % 60;
+        el.textContent = `${h}h ${m}m ${s}s`;
+      }
+
+      tick();
+      setInterval(tick, 1000);
+    })();
+
+    /* ══════════════════════════════════════
+       POST HISTORY RENDERER
+    ══════════════════════════════════════ */
+    function renderHistory(entries) {
+      const list = document.getElementById("historyList");
+      if (!entries || !entries.length) {
+        list.innerHTML = '<div class="h-empty">No posts yet.</div>';
+        return;
+      }
+      list.innerHTML = entries.slice(0, 10).map(e => {
+        const time    = e.timestamp ? new Date(e.timestamp).toLocaleString() : "Unknown";
+        const legend  = e.legendary ? '<span class="h-legend">★ Legendary</span>' : "";
+        return `<div class="history-entry">
+          <span class="h-emoji">${e.emoji || "🧀"}</span>
+          <span class="h-name">${e.name || "Daily Cheese"}</span>
+          ${legend}
+          <span class="h-time">${time}</span>
+        </div>`;
+      }).join("");
+    }
+
+    /* ══════════════════════════════════════
+       LIVE STATS FETCH (every 10s)
+    ══════════════════════════════════════ */
+    function setEl(id, val) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    }
+
+    async function fetchStats() {
+      try {
+        const t0  = Date.now();
+        const res = await fetch("/api/stats");
+        const ping = Date.now() - t0;
+        const data = await res.json();
+
+        setEl("stat-status",  data.running ? "🟢 Running" : "🔴 Stopped");
+        setEl("stat-ping",    ping + " ms");
+        setEl("stat-uptime",  data.uptime || "—");
+        setEl("stat-uptime2", data.uptime || "—");
+        setEl("stat-today",   data.postedToday  ?? "—");
+        setEl("stat-today2",  data.postedToday  ?? "—");
+        setEl("stat-total",   data.totalPosted  ?? "—");
+        setEl("stat-total2",  data.totalPosted  ?? "—");
+        setEl("stat-last",    data.lastPosted ? new Date(data.lastPosted).toLocaleString() : "Not yet");
+        setEl("stat-guild",   data.lastGuild || "—");
+
+        const errEl = document.getElementById("stat-error");
+        if (errEl) {
+          errEl.textContent = data.lastError || "None";
+          errEl.className   = "live-val " + (data.lastError ? "err" : "ok");
+        }
+
+        if (data.history) renderHistory(data.history);
+
+      } catch (e) {
+        console.log("Stats fetch failed", e);
+      }
+    }
+
+    fetchStats();
+    setInterval(fetchStats, 10000);
+
+  </script>
+
+</body>
+</html>
