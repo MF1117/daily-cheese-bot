@@ -27,7 +27,7 @@ app.use(express.json());
 /* ---------------- SESSION ---------------- */
 
 app.use(session({
-  secret: "cheese-secret",
+  secret: process.env.SESSION_SECRET || "cheese-secret",
   resave: false,
   saveUninitialized: false
 }));
@@ -59,13 +59,50 @@ function checkAuth(req, res, next) {
   res.redirect("/");
 }
 
+// Site-wide username/password gate — must pass this BEFORE
+// Discord login is even reachable.
+function requireSiteLogin(req, res, next) {
+  if (req.session.loggedIn) return next();
+  return res.redirect("/login");
+}
+
+/* ---------------- SITE LOGIN (username/password) ---------------- */
+
+app.get("/login", (req, res) => {
+  if (req.session.loggedIn) return res.redirect("/");
+  res.render("login", { error: null });
+});
+
+app.post("/login", (req, res) => {
+  const { username, password } = req.body;
+
+  if (
+    username === process.env.ADMIN_USERNAME &&
+    password === process.env.ADMIN_PASSWORD
+  ) {
+    req.session.loggedIn = true;
+    return res.redirect("/");
+  }
+
+  res.render("login", { error: "Invalid username or password." });
+});
+
+app.post("/logout", (req, res) => {
+  req.session.loggedIn = false;
+  req.logout?.(() => {});
+  res.redirect("/login");
+});
+
+// Everything below this line requires the site login first.
+app.use(requireSiteLogin);
+
 /* ---------------- HOME ---------------- */
 
 app.get("/", (req, res) => {
   res.render("index", { user: req.user });
 });
 
-/* ---------------- LOGIN ---------------- */
+/* ---------------- DISCORD LOGIN ---------------- */
 
 app.get("/auth/discord", passport.authenticate("discord"));
 
@@ -172,7 +209,7 @@ app.post("/dashboard/:id/save", checkAuth, async (req, res) => {
 
 /* ---------------- BOT CONTROL ---------------- */
 
-app.post("/startbot/:guildId", async (req, res) => {
+app.post("/startbot/:guildId", checkAuth, async (req, res) => {
 
   bot.running = true;
 
@@ -184,7 +221,7 @@ app.post("/startbot/:guildId", async (req, res) => {
 
 });
 
-app.post("/stopbot/:guildId", async (req, res) => {
+app.post("/stopbot/:guildId", checkAuth, async (req, res) => {
 
   bot.running = false;
 

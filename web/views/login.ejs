@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login — Daily Cheese</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 380px;
+    }
+    .login-logo {
+      text-align: center;
+      font-size: 32px;
+      margin-bottom: 6px;
+    }
+    .login-card h1 {
+      text-align: center;
+      font-size: 22px;
+    }
+    .login-card .subtitle {
+      text-align: center;
+    }
+    .error-msg {
+      background: #2e1a1a;
+      border: 1px solid #4a2a2a;
+      color: #f87171;
+      font-size: 13px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="login-wrap">
+    <div class="card login-card">
+      <div class="login-logo">🧀</div>
+      <h1>Daily Cheese</h1>
+      <p class="subtitle">Sign in to manage the bot</p>
+
+      <% if (typeof error !== "undefined" && error) { %>
+        <div class="error-msg"><%= error %></div>
+      <% } %>
+
+      <form action="/login" method="POST">
+        <label for="username">Username</label>
+        <input type="text" name="username" id="username" required autofocus>
+
+        <label for="password">Password</label>
+        <input type="password" name="password" id="password" required>
+
+        <button type="submit">Log in</button>
+      </form>
+    </div>
+  </div>
+</body>
+</html>
