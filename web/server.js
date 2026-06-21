@@ -108,7 +108,16 @@ app.get("/auth/discord", passport.authenticate("discord"));
 
 app.get("/auth/discord/callback",
   passport.authenticate("discord", { failureRedirect: "/" }),
-  (req, res) => res.redirect("/servers")
+  (req, res) => {
+    // passport regenerates the session on login, which wipes the
+    // site-login flag we set during username/password auth — restore it,
+    // and explicitly save before redirecting so it's actually persisted.
+    req.session.loggedIn = true;
+    req.session.save((err) => {
+      if (err) console.error("Session save error:", err);
+      res.redirect("/servers");
+    });
+  }
 );
 
 /* ---------------- SERVERS ---------------- */
