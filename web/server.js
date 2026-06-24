@@ -257,6 +257,7 @@ app.get("/api/stats", checkAuth, (req, res) => {
     lastPosted: bot.stats.lastPosted,
     lastError: bot.stats.lastError,
     lastGuild: bot.stats.lastGuild,
+    history: bot.stats.history,
     running: bot.running
   });
 

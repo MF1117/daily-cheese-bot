@@ -422,11 +422,6 @@ cron.schedule("* * * * *", async () => {
 
   for (const config of configs) {
 
-    let hour = Number(config.hour);
-
-    if (config.ampm === "PM" && hour < 12) hour += 12;
-    if (config.ampm === "AM" && hour === 12) hour = 0;
-
     // Use the guild's configured timezone so the time fires correctly
     // regardless of what timezone the server is running in
     const timezone = config.timezone || "UTC";
@@ -444,18 +439,38 @@ cron.schedule("* * * * *", async () => {
 
     const currentMinute = `${nowInTz.getFullYear()}-${nowInTz.getMonth()}-${nowInTz.getDate()}-${nowInTz.getHours()}-${nowInTz.getMinutes()}`;
 
-    if (
-      nowInTz.getHours() === hour &&
-      nowInTz.getMinutes() === Number(config.minute)
-    ) {
+    // Support multiple posting times per day. Falls back to the old
+    // single hour/minute/ampm fields for any config that predates the
+    // multi-slot feature and hasn't been re-saved yet.
+    const slots = (config.scheduleSlots && config.scheduleSlots.length)
+      ? config.scheduleSlots
+      : [{ hour: config.hour, minute: config.minute, ampm: config.ampm }];
 
-      if (lastPosted[config.guildId] === currentMinute) continue;
+    for (const slot of slots) {
 
-      lastPosted[config.guildId] = currentMinute;
+      let hour = Number(slot.hour) % 12;
+      if (slot.ampm === "PM") hour += 12;
 
-      console.log(`🧀 Scheduled cheese for ${config.guildName} (${timezone})`);
+      const minute = Number(slot.minute);
 
-      await postCheese(config.guildId);
+      if (!Number.isFinite(hour) || !Number.isFinite(minute)) continue;
+
+      if (
+        nowInTz.getHours() === hour &&
+        nowInTz.getMinutes() === minute
+      ) {
+
+        const key = `${config.guildId}-${hour}-${minute}`;
+
+        if (lastPosted[key] === currentMinute) continue;
+
+        lastPosted[key] = currentMinute;
+
+        console.log(`🧀 Scheduled cheese for ${config.guildName} (${timezone}) at ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`);
+
+        await postCheese(config.guildId);
+
+      }
 
     }
 
